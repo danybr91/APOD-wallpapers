@@ -23,6 +23,17 @@ Solo se descargan los títulos de los días que caben en pantalla: al desplazars
 
 El botón de menú (arriba a la izquierda) muestra u oculta la lista.
 
+### Listar el archivo desde la consola
+
+La versión de consola puede listar el archivo con `--list [<desde> [<hasta>]]` (fechas en formato `aammdd`, ambas incluidas). Sin `<hasta>` llega hasta hoy y sin fechas lista los últimos 30 días. Escribe una línea por día, de la más reciente a la más antigua, con la fecha (`aaaa-mm-dd`), el título y el enlace separados por tabuladores, para poder encadenarla con otras órdenes:
+
+```
+apodc --list 261101 261103
+apodc --list 260101 | grep -i nebula | cut -f1,3
+```
+
+Los mensajes de progreso y de error van a la salida de errores, así que no se mezclan con el listado.
+
 ## Ajustes
 
 Desde el botón de ajustes (el engranaje a la izquierda de **Descargar**) se puede elegir la carpeta donde se guardan las imágenes descargadas. Si se deja vacía (por defecto), la aplicación pregunta dónde guardar cada imagen.

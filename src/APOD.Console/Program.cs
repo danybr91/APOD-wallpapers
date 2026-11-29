@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using APOD.Core;
 using HtmlAgilityPack;
@@ -9,6 +11,9 @@ namespace APOD.Console
 {
     class Program
     {
+        // Días que lista --list si no se indica fecha de inicio.
+        private const int DEFAULT_LIST_DAYS = 30;
+
         static int Main(string[] args)
         {
             var logger = new ConsoleLogger();
@@ -16,7 +21,14 @@ namespace APOD.Console
 
             try
             {
-                (string to_file, bool set_wallpaper, DateTime? date) = ParseArguments(service, args);
+                (string to_file, bool set_wallpaper, DateTime? date, (DateTime from, DateTime to)? list) = ParseArguments(service, args);
+
+                if (list.HasValue)
+                {
+                    using var list_client = new HttpClient();
+                    ListAsync(service, logger, list_client, list.Value.from, list.Value.to).GetAwaiter().GetResult();
+                    return 0;
+                }
 
                 // En la versión de consola no existe interfaz gráfica.
                 // Sin argumentos accionables se muestra la ayuda.
@@ -45,11 +57,12 @@ namespace APOD.Console
             return 0;
         }
 
-        private static (string to_file, bool set_wallpaper, DateTime? date) ParseArguments(ApodService service, string[] args)
+        private static (string to_file, bool set_wallpaper, DateTime? date, (DateTime from, DateTime to)? list) ParseArguments(ApodService service, string[] args)
         {
             string to_file = null;
             bool set_wallpaper = false;
             DateTime? date = null;
+            (DateTime from, DateTime to)? list = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -89,12 +102,40 @@ namespace APOD.Console
                                 $"Fecha '{args[i]}' no válida o fuera del rango de APOD (desde {ApodService.APOD_MIN_DATE:dd/MM/yyyy} hasta hoy). Formato esperado: aammdd (ej. 260814 = 14/08/2026).");
                         }
                         throw new ArgumentException("El parámetro --date requiere un valor en formato aammdd (ej. 260814 = 14/08/2026).");
+                    case "--list":
+                        // Hasta dos valores opcionales: fecha de inicio y fecha de fin.
+                        var bounds = new List<DateTime>();
+                        while (bounds.Count < 2 && i + 1 < args.Length && !args[i + 1].StartsWith("-"))
+                        {
+                            i = i + 1;
+                            DateTime? parsed = service.ParseAPODDate(args[i]);
+                            if (!parsed.HasValue || !service.IsValidAPODDate(parsed.Value))
+                            {
+                                throw new ArgumentException(
+                                    $"Fecha '{args[i]}' no válida o fuera del rango de APOD (desde {ApodService.APOD_MIN_DATE:dd/MM/yyyy} hasta hoy). Formato esperado: aammdd (ej. 260814 = 14/08/2026).");
+                            }
+                            bounds.Add(parsed.Value);
+                        }
+                        DateTime list_to = bounds.Count == 2 ? bounds[1] : DateTime.Today;
+                        DateTime list_from = bounds.Count >= 1 ? bounds[0] : list_to.AddDays(1 - DEFAULT_LIST_DAYS);
+                        if (list_from > list_to)
+                        {
+                            throw new ArgumentException($"La fecha de inicio de --list ({list_from:dd/MM/yyyy}) es posterior a la de fin ({list_to:dd/MM/yyyy}).");
+                        }
+                        list = (list_from, list_to);
+                        break;
                     case "--help":
                     case "-h":
-                        return (null, set_wallpaper, date);
+                        return (null, set_wallpaper, date, null);
                     default:
                         throw new ArgumentException($"Parámetro '{args[i]}' no reconocido");
                 }
+            }
+
+            // --list solo consulta el archivo; no descarga ni cambia el fondo.
+            if (list.HasValue && (to_file != null || set_wallpaper || date.HasValue))
+            {
+                throw new ArgumentException("--list no se puede combinar con --to-file, --set-wallpaper ni --date.");
             }
 
             if ((set_wallpaper || date.HasValue) && to_file == null)
@@ -102,7 +143,7 @@ namespace APOD.Console
                 to_file = ApodService.DefaultDownloadDir;
             }
 
-            return (to_file, set_wallpaper, date);
+            return (to_file, set_wallpaper, date, list);
         }
 
         private static string BuildHelp()
@@ -117,9 +158,37 @@ namespace APOD.Console
                 "--set-wallpaper\t\tEstablece la imagen como fondo de pantalla tras descargarla." + Environment.NewLine +
                 "--date <aammdd>\t\tDescarga la imagen de la fecha indicada (formato aammdd, ej. 260814 =" + Environment.NewLine +
                 $"\t\t\t14/08/2026). Rango válido: desde {ApodService.APOD_MIN_DATE:dd/MM/yyyy} hasta hoy." + Environment.NewLine +
+                "--list [<desde> [<hasta>]]" + Environment.NewLine +
+                "\t\t\tLista la fecha (aaaa-mm-dd), el título y el enlace de cada APOD entre <desde>" + Environment.NewLine +
+                "\t\t\ty <hasta>, una por línea y separados por tabuladores. Fechas en formato" + Environment.NewLine +
+                $"\t\t\taammdd y ambas incluidas; de la más reciente a la más antigua. Sin <hasta>" + Environment.NewLine +
+                $"\t\t\tllega hasta hoy; sin fechas lista los últimos {DEFAULT_LIST_DAYS} días. No descarga nada" + Environment.NewLine +
+                "\t\t\tni se combina con las demás opciones." + Environment.NewLine +
                 Environment.NewLine + "Sin argumentos se abre la interfaz gráfica. Cualquiera de las opciones anteriores ejecuta la" + Environment.NewLine +
                 $"versión de consola. --set-wallpaper y --date implican --to-file sin valor (guarda en {ApodService.DefaultDownloadDir})" + Environment.NewLine +
                 "a no ser que se indique un --to-file explícito.";
+        }
+
+        // Escribe una línea por APOD (fecha aaaa-mm-dd, título y enlace separados por tabuladores) en la salida estándar,
+        // de la más reciente a la más antigua. La API admite un número limitado de días por consulta,
+        // así que los rangos largos se piden en tandas, empezando por el final.
+        private static async Task ListAsync(ApodService service, ConsoleLogger logger, HttpClient client, DateTime from, DateTime to)
+        {
+            logger.Info($"Consultando el archivo de APOD del {from:dd/MM/yyyy} al {to:dd/MM/yyyy}...");
+            for (DateTime chunk_end = to; chunk_end >= from; )
+            {
+                DateTime chunk_start = chunk_end.AddDays(1 - ApodService.MAX_ENTRIES_PER_REQUEST);
+                if (chunk_start < from) chunk_start = from;
+
+                var entries = await service.GetAPODEntries(client, chunk_start, chunk_end);
+                for (int i = entries.Count - 1; i >= 0; i--)
+                {
+                    // Sin tabuladores ni saltos de línea en el título para no romper las columnas.
+                    string title = Regex.Replace(entries[i].Title, @"\s+", " ");
+                    logger.Line($"{entries[i].Date:yyyy-MM-dd}\t{title}\t{entries[i].Link}");
+                }
+                chunk_end = chunk_start.AddDays(-1);
+            }
         }
 
         private static async Task DownloadAndSaveAsync(ApodService service, ConsoleLogger logger, HttpClient client, DateTime? date, string to_file, bool set_wallpaper)
