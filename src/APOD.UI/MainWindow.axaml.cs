@@ -33,6 +33,8 @@ namespace APOD.UI
         {
             _service = service;
             InitializeComponent();
+            DaySidebar.Service = service;
+            DaySidebar.DateSelected += (_, date) => LoadByDate(date);
             // Enruta los logs de ApodService a la barra de estado de la ventana.
             logger.StatusWriter = SetStatus;
             // Descarga la imagen inicial al abrir la ventana
@@ -51,6 +53,8 @@ namespace APOD.UI
             DownloadButton = this.FindControl<Button>("DownloadButton");
             SetWallpaperButton = this.FindControl<Button>("SetWallpaperButton");
             SettingsButton = this.FindControl<Button>("SettingsButton");
+            SidebarButton = this.FindControl<Button>("SidebarButton");
+            DaySidebar = this.FindControl<DaySidebar>("DaySidebar");
             DatePicker = this.FindControl<DatePicker>("DatePicker");
             PrevDayButton = this.FindControl<Button>("PrevDayButton");
             NextDayButton = this.FindControl<Button>("NextDayButton");
@@ -205,6 +209,7 @@ namespace APOD.UI
             _isSettingDate = true;
             DatePicker.SelectedDate = new DateTimeOffset(date);
             _isSettingDate = false;
+            DaySidebar.SelectDate(date);
             MoreInfoLink.NavigateUri = null;
 
             _hasImage = false;
@@ -377,6 +382,11 @@ namespace APOD.UI
                 WriteError("No se pudo obtener la ruta del archivo.");
             }
             return path;
+        }
+
+        private void SidebarButton_Click(object sender, RoutedEventArgs e)
+        {
+            DaySidebar.IsVisible = !DaySidebar.IsVisible;
         }
 
         private async void SettingsButton_Click(object sender, RoutedEventArgs e)

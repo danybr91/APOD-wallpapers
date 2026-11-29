@@ -1,0 +1,61 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:APOD.UI"
+             x:Class="APOD.UI.DaySidebar">
+
+    <UserControl.Styles>
+        <Style Selector="ListBoxItem">
+            <Setter Property="Padding" Value="12,6"/>
+        </Style>
+        <!-- El icono del enlace en azul no se distingue sobre el fondo del día seleccionado -->
+        <Style Selector="ListBoxItem:selected Path">
+            <Setter Property="Fill" Value="White"/>
+        </Style>
+        <!-- Días aún sin cargar o sin APOD: texto atenuado -->
+        <Style Selector="TextBlock.pending">
+            <Setter Property="Foreground" Value="#777777"/>
+            <Setter Property="FontStyle" Value="Italic"/>
+        </Style>
+    </UserControl.Styles>
+
+    <Border Background="#252525"
+            BorderThickness="0,0,1,0"
+            BorderBrush="#44FFFFFF">
+        <!-- Solo se crean (y se piden a la API) los elementos que caben en pantalla -->
+        <ListBox x:Name="DayList"
+                 Background="Transparent"
+                 SelectionMode="Single">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <VirtualizingStackPanel/>
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="local:ApodDayItem">
+                    <Grid ColumnDefinitions="*, Auto" ColumnSpacing="8">
+                        <StackPanel Grid.Column="0" Spacing="2">
+                            <TextBlock Text="{Binding DateText}"
+                                       Foreground="#AAAAAA"
+                                       FontSize="11"/>
+                            <TextBlock Text="{Binding Title}"
+                                       Classes.pending="{Binding !HasEntry}"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding Title}"/>
+                        </StackPanel>
+                        <HyperlinkButton Grid.Column="1"
+                                         NavigateUri="{Binding Link}"
+                                         IsVisible="{Binding HasEntry}"
+                                         ToolTip.Tip="Abrir en la web de APOD"
+                                         VerticalAlignment="Center"
+                                         Padding="0">
+                            <Path Fill="#4FC3F7"
+                                  Data="M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z"
+                                  Width="16" Height="16"
+                                  Stretch="Uniform"/>
+                        </HyperlinkButton>
+                    </Grid>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Border>
+</UserControl>

@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using HtmlAgilityPack;
@@ -46,6 +47,8 @@ namespace APOD.Core
         public const string IMAGE_DESCRIPTION_SEARCH_XPATH = HERO_SEARCH_XPATH + "//p[contains(@class,'media-detail-hero__description')]";
         // Conexiones simultáneas por defecto en la descarga por rangos (DownloadImageParallelToBytes).
         public const int DEFAULT_PARALLEL_CONNECTIONS = 4;
+        // Máximo de días por consulta en GetAPODEntries (límite de "per_page" de la API de WordPress).
+        public const int MAX_ENTRIES_PER_REQUEST = 100;
 
         // Primera APOD publicada; límite inferior de las fechas válidas.
         public static readonly DateTime APOD_MIN_DATE = new(1995, 6, 16);
@@ -102,6 +105,51 @@ namespace APOD.Core
             }
 
             return fallback ?? throw new NodeNotFoundException($"No hay APOD publicada para el {date:dd/MM/yyyy}.");
+        }
+
+        /// <summary>
+        /// Lista las APOD publicadas entre dos fechas, ambas incluidas (fecha, título y página), con una sola
+        /// consulta a la API. Admite hasta MAX_ENTRIES_PER_REQUEST días. Los días sin APOD no aparecen y,
+        /// si un día tiene varias entradas, se queda la primera.
+        /// </summary>
+        public async Task<IReadOnlyList<ApodEntry>> GetAPODEntries(HttpClient client, DateTime from, DateTime to, int timeout = 30000, CancellationToken token = default)
+        {
+            if ((to.Date - from.Date).Days + 1 > MAX_ENTRIES_PER_REQUEST)
+                throw new ArgumentOutOfRangeException(nameof(to), $"El rango no puede superar {MAX_ENTRIES_PER_REQUEST} días.");
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            cts.CancelAfter(timeout);
+
+            // "after" y "before" son exclusivos en la API de WordPress.
+            string url = $"{APOD_API_URL}?categories={APOD_CATEGORY_ID}" +
+                         $"&after={from.Date.AddSeconds(-1):yyyy-MM-ddTHH:mm:ss}" +
+                         $"&before={to.Date.AddDays(1):yyyy-MM-ddTHH:mm:ss}" +
+                         $"&_fields=date,title,link&orderby=date&order=asc&per_page={MAX_ENTRIES_PER_REQUEST}";
+
+            var response = await client.GetAsync(url, cts.Token);
+            response.EnsureSuccessStatusCode();
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cts.Token));
+
+            var entries = new List<ApodEntry>();
+            var seen = new HashSet<DateTime>();
+            foreach (var post in json.RootElement.EnumerateArray())
+            {
+                DateTime date = DateTime.Parse(post.GetProperty("date").GetString(), CultureInfo.InvariantCulture).Date;
+                if (!seen.Add(date))
+                    continue;
+                string title = CleanAPODTitle(post.GetProperty("title").GetProperty("rendered").GetString());
+                entries.Add(new ApodEntry(date, title, post.GetProperty("link").GetString()));
+            }
+            return entries;
+        }
+
+        /// <summary>
+        /// Quita el prefijo "APOD: 2026 November 2 – " que la API añade al título y decodifica las entidades HTML.
+        /// </summary>
+        public static string CleanAPODTitle(string rendered)
+        {
+            string title = HtmlEntity.DeEntitize(rendered ?? "").Trim();
+            return Regex.Replace(title, @"^APOD:\s*\d{4}\s+\p{L}+\s+\d{1,2}\s*[\u2013\u2014-]\s*", "");
         }
 
         public bool IsValidAPODDate(DateTime date)
