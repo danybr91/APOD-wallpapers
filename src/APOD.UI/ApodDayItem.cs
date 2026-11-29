@@ -25,6 +25,13 @@ namespace APOD.UI
             Date = date;
         }
 
+        // Elemento ya cargado, p. ej. un resultado de búsqueda.
+        public ApodDayItem(ApodEntry entry) : this(entry.Date)
+        {
+            Requested = true;
+            SetEntry(entry);
+        }
+
         internal void SetEntry(ApodEntry entry)
         {
             if (entry != null && Uri.TryCreate(entry.Link, UriKind.Absolute, out Uri link))

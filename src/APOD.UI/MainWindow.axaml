@@ -94,8 +94,9 @@
 
     <Grid RowDefinitions="*, Auto, Auto" ColumnDefinitions="Auto, *">
 
-        <!-- Sidebar con el título y el enlace de cada día -->
+        <!-- Sidebar con el título y el enlace de cada día; oculto hasta que se abre con el botón del menú -->
         <local:DaySidebar x:Name="DaySidebar"
+                          IsVisible="False"
                           Grid.Row="0" Grid.RowSpan="2" Grid.Column="0"
                           Width="300"/>
 
@@ -198,29 +199,47 @@
                       VerticalScrollBarVisibility="Auto">
             <Grid RowDefinitions="Auto, Auto, Auto">
 
-                <!-- Fila 1: selector de fecha (izq), título (centrado), más información (der) -->
+                <!-- Fila 1: selector de fecha y botón Hoy (izq), título (centrado), más información (der) -->
                 <Grid Grid.Row="0">
                     <TextBlock x:Name="TitleText"
                                Padding="8"
                                TextWrapping="Wrap"
                                TextAlignment="Center"
                                VerticalAlignment="Center"
-                               Margin="160,0,160, 0"/>
+                               Margin="204,0,204, 0"/>
                     <Border x:Name="TitleSkeleton"
                             Classes="skeleton title"
                             Width="320"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"/>
-                    <DatePicker x:Name="DatePicker"
-                                SelectedDateChanged="DatePicker_SelectedDateChanged"
-                                MinWidth="138"
-                                MaxWidth="138"
-                                YearFormat="yyyy" 
-                                MonthFormat="MM" 
-                                DayFormat="dd" 
+                    <!-- Los márgenes del título reservan el ancho del selector y del botón Hoy (16 + 138 + 6 + 36 + 8) -->
+                    <StackPanel Orientation="Horizontal"
+                                Spacing="6"
                                 HorizontalAlignment="Left"
                                 VerticalAlignment="Center"
-                                Margin="16,8,8,8"/>
+                                Margin="16,8,8,8">
+                        <DatePicker x:Name="DatePicker"
+                                    SelectedDateChanged="DatePicker_SelectedDateChanged"
+                                    MinWidth="138"
+                                    MaxWidth="138"
+                                    YearFormat="yyyy" 
+                                    MonthFormat="MM" 
+                                    DayFormat="dd" 
+                                    VerticalAlignment="Center"/>
+                        <Button x:Name="TodayButton"
+                                Click="TodayButton_Click"
+                                ToolTip.Tip="Ir a hoy"
+                                Classes="secondary"
+                                Width="36"
+                                MinHeight="0"
+                                VerticalAlignment="Stretch"
+                                Padding="0">
+                            <Path Fill="White"
+                                  Data="M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11zM7 10h5v5H7z"
+                                  Width="18" Height="18"
+                                  Stretch="Uniform"/>
+                        </Button>
+                    </StackPanel>
                     <HyperlinkButton x:Name="MoreInfoLink"
                                      ToolTip.Tip="Más información"
                                      HorizontalAlignment="Right"
