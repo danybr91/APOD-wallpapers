@@ -21,15 +21,23 @@ A la izquierda de la ventana hay una lista con todos los días de APOD, del más
 
 Solo se descargan los títulos de los días que caben en pantalla: al desplazarse, se piden los nuevos días visibles en una única consulta. Los días en los que no se publicó APOD (frecuentes en los primeros meses) aparecen como *Sin APOD este día*.
 
-El botón de menú (arriba a la izquierda) muestra u oculta la lista.
+El buscador bajo el título **Archivo** busca un texto en el título y la descripción de todo el archivo (al escribir 3 caracteres o más, o al pulsar Intro) y muestra los resultados del más reciente al más antiguo, cargando más al desplazarse. Al vaciarlo vuelve la lista de todos los días.
 
-### Listar el archivo desde la consola
+La lista está oculta al abrir la aplicación y no descarga nada hasta que se muestra con el botón de menú (arriba a la izquierda), que también la vuelve a ocultar.
+
+### Listar y buscar en el archivo desde la consola
 
 La versión de consola puede listar el archivo con `--list [<desde> [<hasta>]]` (fechas en formato `aammdd`, ambas incluidas). Sin `<hasta>` llega hasta hoy y sin fechas lista los últimos 30 días. Escribe una línea por día, de la más reciente a la más antigua, con la fecha (`aaaa-mm-dd`), el título y el enlace separados por tabuladores, para poder encadenarla con otras órdenes:
 
 ```
 apodc --list 261101 261103
 apodc --list 260101 | grep -i nebula | cut -f1,3
+```
+
+Con `--search <texto>` busca en el título y la descripción de todo el archivo y escribe los resultados con el mismo formato:
+
+```
+apodc --search "barnard 68"
 ```
 
 Los mensajes de progreso y de error van a la salida de errores, así que no se mezclan con el listado.

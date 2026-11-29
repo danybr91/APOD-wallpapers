@@ -58,6 +58,7 @@ namespace APOD.UI
             DatePicker = this.FindControl<DatePicker>("DatePicker");
             PrevDayButton = this.FindControl<Button>("PrevDayButton");
             NextDayButton = this.FindControl<Button>("NextDayButton");
+            TodayButton = this.FindControl<Button>("TodayButton");
             MoreInfoLink = this.FindControl<HyperlinkButton>("MoreInfoLink");
             NotImageNotice = this.FindControl<Border>("NotImageNotice");
             NotImageLink = this.FindControl<HyperlinkButton>("NotImageLink");
@@ -184,6 +185,7 @@ namespace APOD.UI
             DatePicker.IsEnabled = !loading;
             PrevDayButton.IsEnabled = !loading && _currentDate > ApodService.APOD_MIN_DATE;
             NextDayButton.IsEnabled = !loading && _currentDate < DateTime.Today;
+            TodayButton.IsEnabled = !loading && _currentDate != DateTime.Today;
         }
 
         // Muestra las barras animadas en lugar del título y la descripción mientras se cargan.
@@ -311,6 +313,11 @@ namespace APOD.UI
         private void NextDayButton_Click(object sender, RoutedEventArgs e)
         {
             LoadByDate(_currentDate.AddDays(1));
+        }
+
+        private void TodayButton_Click(object sender, RoutedEventArgs e)
+        {
+            LoadByDate(DateTime.Today);
         }
         
         private async Task<bool> SaveImageAsync()

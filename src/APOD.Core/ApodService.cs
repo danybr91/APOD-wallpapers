@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -128,8 +129,40 @@ namespace APOD.Core
 
             var response = await client.GetAsync(url, cts.Token);
             response.EnsureSuccessStatusCode();
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cts.Token));
+            return ParseEntries(await response.Content.ReadAsStringAsync(cts.Token));
+        }
 
+        /// <summary>
+        /// Busca un texto en el título y la descripción de todo el archivo de APOD. Los resultados van de la
+        /// más reciente a la más antigua, en páginas de hasta MAX_ENTRIES_PER_REQUEST (la primera es la 1).
+        /// </summary>
+        public async Task<ApodSearchPage> SearchAPODEntries(HttpClient client, string query, int page = 1, int perPage = MAX_ENTRIES_PER_REQUEST, int timeout = 30000, CancellationToken token = default)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+                throw new ArgumentException("El texto de búsqueda no puede estar vacío.", nameof(query));
+            if (perPage < 1 || perPage > MAX_ENTRIES_PER_REQUEST)
+                throw new ArgumentOutOfRangeException(nameof(perPage), $"Debe estar entre 1 y {MAX_ENTRIES_PER_REQUEST}.");
+
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            cts.CancelAfter(timeout);
+
+            // Sin "orderby" la API ordena por relevancia; se fuerza por fecha para que las páginas no se solapen.
+            string url = $"{APOD_API_URL}?categories={APOD_CATEGORY_ID}" +
+                         $"&search={Uri.EscapeDataString(query.Trim())}" +
+                         $"&_fields=date,title,link&orderby=date&order=desc&per_page={perPage}&page={page}";
+
+            var response = await client.GetAsync(url, cts.Token);
+            response.EnsureSuccessStatusCode();
+            var entries = ParseEntries(await response.Content.ReadAsStringAsync(cts.Token));
+            int total = GetIntHeader(response, "X-WP-Total") ?? entries.Count;
+            int totalPages = GetIntHeader(response, "X-WP-TotalPages") ?? page;
+            return new ApodSearchPage(entries, total, totalPages);
+        }
+
+        // Convierte la respuesta de la API (con los campos date, title y link) en entradas, una por día.
+        private static List<ApodEntry> ParseEntries(string json_text)
+        {
+            using var json = JsonDocument.Parse(json_text);
             var entries = new List<ApodEntry>();
             var seen = new HashSet<DateTime>();
             foreach (var post in json.RootElement.EnumerateArray())
@@ -141,6 +174,13 @@ namespace APOD.Core
                 entries.Add(new ApodEntry(date, title, post.GetProperty("link").GetString()));
             }
             return entries;
+        }
+
+        private static int? GetIntHeader(HttpResponseMessage response, string name)
+        {
+            if (response.Headers.TryGetValues(name, out var values) && int.TryParse(values.FirstOrDefault(), out int value))
+                return value;
+            return null;
         }
 
         /// <summary>

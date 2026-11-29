@@ -21,7 +21,14 @@ namespace APOD.Console
 
             try
             {
-                (string to_file, bool set_wallpaper, DateTime? date, (DateTime from, DateTime to)? list) = ParseArguments(service, args);
+                (string to_file, bool set_wallpaper, DateTime? date, (DateTime from, DateTime to)? list, string search) = ParseArguments(service, args);
+
+                if (search != null)
+                {
+                    using var search_client = new HttpClient();
+                    SearchAsync(service, logger, search_client, search).GetAwaiter().GetResult();
+                    return 0;
+                }
 
                 if (list.HasValue)
                 {
@@ -57,12 +64,13 @@ namespace APOD.Console
             return 0;
         }
 
-        private static (string to_file, bool set_wallpaper, DateTime? date, (DateTime from, DateTime to)? list) ParseArguments(ApodService service, string[] args)
+        private static (string to_file, bool set_wallpaper, DateTime? date, (DateTime from, DateTime to)? list, string search) ParseArguments(ApodService service, string[] args)
         {
             string to_file = null;
             bool set_wallpaper = false;
             DateTime? date = null;
             (DateTime from, DateTime to)? list = null;
+            string search = null;
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -124,18 +132,31 @@ namespace APOD.Console
                         }
                         list = (list_from, list_to);
                         break;
+                    case "--search":
+                        // Get next
+                        if (i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]) && !args[i + 1].StartsWith("-"))
+                        {
+                            i = i + 1;
+                            search = args[i].Trim();
+                            break;
+                        }
+                        throw new ArgumentException("El parámetro --search requiere un texto (entre comillas si tiene espacios).");
                     case "--help":
                     case "-h":
-                        return (null, set_wallpaper, date, null);
+                        return (null, set_wallpaper, date, null, null);
                     default:
                         throw new ArgumentException($"Parámetro '{args[i]}' no reconocido");
                 }
             }
 
-            // --list solo consulta el archivo; no descarga ni cambia el fondo.
-            if (list.HasValue && (to_file != null || set_wallpaper || date.HasValue))
+            // --list y --search solo consultan el archivo; no descargan ni cambian el fondo.
+            if (list.HasValue && search != null)
             {
-                throw new ArgumentException("--list no se puede combinar con --to-file, --set-wallpaper ni --date.");
+                throw new ArgumentException("--list y --search no se pueden combinar.");
+            }
+            if ((list.HasValue || search != null) && (to_file != null || set_wallpaper || date.HasValue))
+            {
+                throw new ArgumentException($"{(list.HasValue ? "--list" : "--search")} no se puede combinar con --to-file, --set-wallpaper ni --date.");
             }
 
             if ((set_wallpaper || date.HasValue) && to_file == null)
@@ -143,7 +164,7 @@ namespace APOD.Console
                 to_file = ApodService.DefaultDownloadDir;
             }
 
-            return (to_file, set_wallpaper, date, list);
+            return (to_file, set_wallpaper, date, list, search);
         }
 
         private static string BuildHelp()
@@ -164,6 +185,9 @@ namespace APOD.Console
                 $"\t\t\taammdd y ambas incluidas; de la más reciente a la más antigua. Sin <hasta>" + Environment.NewLine +
                 $"\t\t\tllega hasta hoy; sin fechas lista los últimos {DEFAULT_LIST_DAYS} días. No descarga nada" + Environment.NewLine +
                 "\t\t\tni se combina con las demás opciones." + Environment.NewLine +
+                "--search <texto>\tBusca <texto> en el título y la descripción de todo el archivo y lista los" + Environment.NewLine +
+                "\t\t\tresultados con el mismo formato que --list, del más reciente al más antiguo." + Environment.NewLine +
+                "\t\t\tNo descarga nada ni se combina con las demás opciones." + Environment.NewLine +
                 Environment.NewLine + "Sin argumentos se abre la interfaz gráfica. Cualquiera de las opciones anteriores ejecuta la" + Environment.NewLine +
                 $"versión de consola. --set-wallpaper y --date implican --to-file sin valor (guarda en {ApodService.DefaultDownloadDir})" + Environment.NewLine +
                 "a no ser que se indique un --to-file explícito.";
@@ -183,12 +207,41 @@ namespace APOD.Console
                 var entries = await service.GetAPODEntries(client, chunk_start, chunk_end);
                 for (int i = entries.Count - 1; i >= 0; i--)
                 {
-                    // Sin tabuladores ni saltos de línea en el título para no romper las columnas.
-                    string title = Regex.Replace(entries[i].Title, @"\s+", " ");
-                    logger.Line($"{entries[i].Date:yyyy-MM-dd}\t{title}\t{entries[i].Link}");
+                    WriteEntry(logger, entries[i]);
                 }
                 chunk_end = chunk_start.AddDays(-1);
             }
+        }
+
+        // Escribe los resultados de la búsqueda con el formato de --list, pidiendo todas las páginas.
+        private static async Task SearchAsync(ApodService service, ConsoleLogger logger, HttpClient client, string query)
+        {
+            logger.Info($"Buscando '{query}' en el archivo de APOD...");
+            var seen = new HashSet<DateTime>();
+            int total_pages = 1;
+            for (int page = 1; page <= total_pages; page++)
+            {
+                var result = await service.SearchAPODEntries(client, query, page);
+                if (page == 1)
+                {
+                    logger.Info($"{result.Total} resultados");
+                }
+                total_pages = result.TotalPages;
+                foreach (var entry in result.Entries)
+                {
+                    if (seen.Add(entry.Date))
+                    {
+                        WriteEntry(logger, entry);
+                    }
+                }
+            }
+        }
+
+        private static void WriteEntry(ConsoleLogger logger, ApodEntry entry)
+        {
+            // Sin tabuladores ni saltos de línea en el título para no romper las columnas.
+            string title = Regex.Replace(entry.Title, @"\s+", " ");
+            logger.Line($"{entry.Date:yyyy-MM-dd}\t{title}\t{entry.Link}");
         }
 
         private static async Task DownloadAndSaveAsync(ApodService service, ConsoleLogger logger, HttpClient client, DateTime? date, string to_file, bool set_wallpaper)

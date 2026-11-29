@@ -115,6 +115,36 @@ namespace APOD.Tests
             Assert.Equal(ApodService.APOD_MIN_DATE, Assert.Single(entries).Date);
         }
 
+        [Fact]
+        public async Task Search_FindsByTitle()
+        {
+            using var client = new HttpClient();
+            var page = await _service.SearchAPODEntries(client, "Lacerta Nebula");
+
+            _output.WriteLine($"Resultados: {page.Total}");
+            Assert.Contains(page.Entries, e => e.Date == ImageDate && e.Title == "Vaporizing Meteor Photobombs the Lacerta Nebula");
+            Assert.Equal(page.Entries.OrderByDescending(e => e.Date), page.Entries);
+        }
+
+        [Fact]
+        public async Task Search_PagesDoNotOverlap()
+        {
+            using var client = new HttpClient();
+            var first = await _service.SearchAPODEntries(client, "horsehead", page: 1, perPage: 5);
+            var second = await _service.SearchAPODEntries(client, "horsehead", page: 2, perPage: 5);
+
+            Assert.True(first.TotalPages >= 2);
+            Assert.Equal(first.Total, second.Total);
+            Assert.True(first.Entries.Min(e => e.Date) > second.Entries.Max(e => e.Date));
+        }
+
+        [Fact]
+        public async Task Search_RejectsEmptyQuery()
+        {
+            using var client = new HttpClient();
+            await Assert.ThrowsAsync<ArgumentException>(() => _service.SearchAPODEntries(client, "  "));
+        }
+
         [Theory]
         [InlineData("APOD: 2026 November 2 &#8211; A Long Cloud on Mars", "A Long Cloud on Mars")]
         [InlineData("APOD: 2026 November 1 \u2013 Colors of the Moon", "Colors of the Moon")]

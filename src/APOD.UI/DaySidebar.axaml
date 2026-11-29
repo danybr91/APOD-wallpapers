@@ -22,16 +22,26 @@
             BorderThickness="0,0,1,0"
             BorderBrush="#44FFFFFF">
         <DockPanel>
-            <!-- Cabecera -->
+            <!-- Cabecera: título, buscador y estado de la búsqueda -->
             <Border DockPanel.Dock="Top"
-                    Height="56"
-                    Padding="12,0"
+                    Padding="12,14,12,12"
                     BorderThickness="0,0,0,1"
                     BorderBrush="#44FFFFFF">
-                <TextBlock Text="Archivo"
-                           FontSize="15"
-                           FontWeight="SemiBold"
-                           VerticalAlignment="Center"/>
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Archivo"
+                               FontSize="15"
+                               FontWeight="SemiBold"/>
+                    <TextBox x:Name="SearchBox"
+                             Classes="clearButton"
+                             MinHeight="32"
+                             VerticalContentAlignment="Center"
+                             PlaceholderText="Buscar en el archivo"/>
+                    <TextBlock x:Name="SearchStatus"
+                               Foreground="#AAAAAA"
+                               FontSize="12"
+                               TextWrapping="Wrap"
+                               IsVisible="False"/>
+                </StackPanel>
             </Border>
             <!-- Solo se crean (y se piden a la API) los elementos que caben en pantalla -->
             <ListBox x:Name="DayList"
