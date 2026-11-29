@@ -15,6 +15,14 @@
 ![](docs/sample.png)
 Aplicación de ejemplo en .NET multiplataforma que descarga la imagen del día de la APOD y da opción de establecerla como fondo de pantalla sin necesidad de navegador. Tiene versión UI o versión de consola, por lo que puede usarse para crear una tarea programada.
 
+## Lista de días
+
+A la izquierda de la ventana hay una lista con todos los días de APOD, del más reciente al primero (16/06/1995), con el título de cada imagen y un enlace a su página en la web. Al pulsar un día se carga en la ventana principal, y al cambiar de día con las flechas o el selector de fecha la lista se desplaza hasta él.
+
+Solo se descargan los títulos de los días que caben en pantalla: al desplazarse, se piden los nuevos días visibles en una única consulta. Los días en los que no se publicó APOD (frecuentes en los primeros meses) aparecen como *Sin APOD este día*.
+
+El botón con el icono de lista (a la izquierda del de ajustes) muestra u oculta la lista.
+
 ## Ajustes
 
 Desde el botón de ajustes (el engranaje a la izquierda de **Descargar**) se puede elegir la carpeta donde se guardan las imágenes descargadas. Si se deja vacía (por defecto), la aplicación pregunta dónde guardar cada imagen.

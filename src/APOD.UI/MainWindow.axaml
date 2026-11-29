@@ -1,5 +1,6 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:APOD.UI"
         x:Class="APOD.UI.MainWindow"
         Title="APOD Wallpapers"
         MinWidth="800" MinHeight="600"
@@ -91,10 +92,15 @@
 
     </Window.Styles>
 
-    <Grid RowDefinitions="*, Auto, Auto">
+    <Grid RowDefinitions="*, Auto, Auto" ColumnDefinitions="Auto, *">
+
+        <!-- Sidebar con el título y el enlace de cada día -->
+        <local:DaySidebar x:Name="DaySidebar"
+                          Grid.Row="0" Grid.RowSpan="2" Grid.Column="0"
+                          Width="300"/>
 
         <!-- Imagen + overlay apilados -->
-        <Grid Grid.Row="0">
+        <Grid Grid.Row="0" Grid.Column="1">
 
             <Image Name="PreviewImage"
                    Stretch="Uniform"/>
@@ -170,7 +176,7 @@
         </Grid>
 
         <!-- Descripción de la imagen -->
-        <ScrollViewer Grid.Row="1"
+        <ScrollViewer Grid.Row="1" Grid.Column="1"
                       Background="#CC1E1E1E"
                       Height="200"
                       VerticalScrollBarVisibility="Auto">
@@ -231,7 +237,7 @@
         </ScrollViewer>
         
         <!-- Barra inferior -->
-        <Border Grid.Row="2"
+        <Border Grid.Row="2" Grid.ColumnSpan="2"
                 BorderThickness="0,1,0,0"
                 BorderBrush="#44FFFFFF"
                 Background="#2D2D2D"
@@ -249,6 +255,18 @@
                             Orientation="Horizontal"
                             Spacing="10"
                             VerticalAlignment="Center">
+                    <!-- Botón Mostrar/ocultar sidebar -->
+                    <Button x:Name="SidebarButton"
+                            Click="SidebarButton_Click"
+                            ToolTip.Tip="Mostrar u ocultar la lista de días"
+                            Classes="secondary"
+                            Padding="10">
+                        <Viewbox Width="18" Height="18" VerticalAlignment="Center">
+                            <Path Fill="White"
+                                  Data="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>
+                        </Viewbox>
+                    </Button>
+
                     <!-- Botón Ajustes -->
                     <Button x:Name="SettingsButton"
                             Click="SettingsButton_Click"

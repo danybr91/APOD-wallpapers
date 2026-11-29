@@ -84,6 +84,48 @@ namespace APOD.Tests
         }
 
         [Fact]
+        public async Task Entries_ListTitlesByDay()
+        {
+            using var client = new HttpClient();
+            var entries = await _service.GetAPODEntries(client, new DateTime(2026, 8, 1), new DateTime(2026, 8, 31));
+
+            Assert.Equal(31, entries.Count);
+            Assert.Equal(entries.OrderBy(e => e.Date), entries);
+            var entry = Assert.Single(entries, e => e.Date == ImageDate);
+            Assert.Equal("Vaporizing Meteor Photobombs the Lacerta Nebula", entry.Title);
+            Assert.Contains("apod-2026-august-3-", entry.Link);
+        }
+
+        [Fact]
+        public async Task Entries_IncludeBothEnds()
+        {
+            using var client = new HttpClient();
+            var entries = await _service.GetAPODEntries(client, ImageDate.AddDays(-1), ImageDate.AddDays(1));
+
+            Assert.Equal(new[] { 2, 3, 4 }, entries.Select(e => e.Date.Day));
+        }
+
+        [Fact]
+        public async Task Entries_SkipDaysWithoutApod()
+        {
+            // Al principio APOD no se publicaba a diario: tras la primera no hubo otra hasta el 20/06/1995.
+            using var client = new HttpClient();
+            var entries = await _service.GetAPODEntries(client, ApodService.APOD_MIN_DATE, ApodService.APOD_MIN_DATE.AddDays(2));
+
+            Assert.Equal(ApodService.APOD_MIN_DATE, Assert.Single(entries).Date);
+        }
+
+        [Theory]
+        [InlineData("APOD: 2026 November 2 &#8211; A Long Cloud on Mars", "A Long Cloud on Mars")]
+        [InlineData("APOD: 2026 November 1 \u2013 Colors of the Moon", "Colors of the Moon")]
+        [InlineData("APOD: 1995 June 28 &#8211; The Cat&#8217;s Eye Nebula", "The Cat\u2019s Eye Nebula")]
+        [InlineData("Título sin prefijo", "Título sin prefijo")]
+        public void CleanTitle_RemovesApodPrefix(string rendered, string expected)
+        {
+            Assert.Equal(expected, ApodService.CleanAPODTitle(rendered));
+        }
+
+        [Fact]
         public async Task BothMethods_ProduceSameBytes()
         {
             using var client = new HttpClient();
