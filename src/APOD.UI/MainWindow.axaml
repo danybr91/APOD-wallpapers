@@ -146,6 +146,22 @@
                 </StackPanel>
             </Border>
 
+            <!-- Botón del menú lateral: alineado con "Día anterior" y semitransparente para no tapar la imagen -->
+            <Button x:Name="SidebarButton"
+                    Click="SidebarButton_Click"
+                    ToolTip.Tip="Mostrar u ocultar la lista de días"
+                    Classes="secondary"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Top"
+                    Margin="12"
+                    Width="44" Height="44"
+                    Padding="0"
+                    Opacity="0.6">
+                <Path Fill="White"
+                      Data="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"
+                      Width="24" Height="24"/>
+            </Button>
+
             <!-- Navegación día anterior/siguiente -->
             <Button x:Name="PrevDayButton"
                     Click="PrevDayButton_Click"
@@ -255,18 +271,6 @@
                             Orientation="Horizontal"
                             Spacing="10"
                             VerticalAlignment="Center">
-                    <!-- Botón Mostrar/ocultar sidebar -->
-                    <Button x:Name="SidebarButton"
-                            Click="SidebarButton_Click"
-                            ToolTip.Tip="Mostrar u ocultar la lista de días"
-                            Classes="secondary"
-                            Padding="10">
-                        <Viewbox Width="18" Height="18" VerticalAlignment="Center">
-                            <Path Fill="White"
-                                  Data="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/>
-                        </Viewbox>
-                    </Button>
-
                     <!-- Botón Ajustes -->
                     <Button x:Name="SettingsButton"
                             Click="SettingsButton_Click"

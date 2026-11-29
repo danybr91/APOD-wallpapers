@@ -21,7 +21,7 @@ A la izquierda de la ventana hay una lista con todos los días de APOD, del más
 
 Solo se descargan los títulos de los días que caben en pantalla: al desplazarse, se piden los nuevos días visibles en una única consulta. Los días en los que no se publicó APOD (frecuentes en los primeros meses) aparecen como *Sin APOD este día*.
 
-El botón con el icono de lista (a la izquierda del de ajustes) muestra u oculta la lista.
+El botón de menú (arriba a la izquierda) muestra u oculta la lista.
 
 ## Ajustes
 
